@@ -147,6 +147,32 @@ LTX2_FRAME_COUNTS = {
 }
 
 
+# Module-level torch reference — imported once, skip re-import on reload so
+# that patch("tools.video._shared.torch", mock) works correctly in tests.
+if "torch" not in globals():
+    try:
+        import torch
+    except ImportError:
+        torch = None  # type: ignore[assignment]
+
+
+def get_torch_device() -> str:
+    """Return best available torch device: cuda > mps (Apple Silicon Metal) > cpu.
+
+    Priority order:
+      1. cuda  — NVIDIA GPU (fastest for most diffusion models)
+      2. mps   — Apple Silicon Metal (M1/M2/M3/M4/M5, macOS >= 12.3)
+      3. cpu   — fallback, always available but slow
+    """
+    if torch is None:
+        return "cpu"
+    if torch.cuda.is_available():
+        return "cuda"
+    if torch.backends.mps.is_available():
+        return "mps"
+    return "cpu"
+
+
 def local_generation_enabled() -> bool:
     return os.environ.get("VIDEO_GEN_LOCAL_ENABLED", "").lower() in {"true", "1", "yes"}
 
