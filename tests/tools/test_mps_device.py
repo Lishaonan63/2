@@ -128,3 +128,13 @@ def test_load_diffusers_pipeline_offload_falls_back_on_mps(monkeypatch):
     fake_pipeline_instance.enable_model_cpu_offload.assert_not_called()
     # Must fall back to .to("mps")
     fake_pipeline_instance.to.assert_called_once_with("mps")
+
+
+def test_upscale_install_instructions_mentions_apple_silicon():
+    """install_instructions must not tell M-series users they need CUDA."""
+    from tools.enhancement.upscale import Upscale
+    tool = Upscale()
+    inst = tool.install_instructions
+    assert "MPS" in inst or "Apple" in inst or "macOS" in inst, (
+        f"install_instructions is CUDA-only, misleads Apple Silicon users: {inst!r}"
+    )
