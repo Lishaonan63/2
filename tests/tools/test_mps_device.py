@@ -93,3 +93,38 @@ def test_load_diffusers_pipeline_routes_to_mps(monkeypatch):
     _shared.load_diffusers_pipeline("LTXPipeline", "Lightricks/LTX-Video", enable_offload=False)
 
     fake_pipeline_instance.to.assert_called_once_with("mps")
+    # Fix 2: verify MPS uses float16, not bfloat16
+    fake_pipeline_class.from_pretrained.assert_called_once_with(
+        "Lightricks/LTX-Video", torch_dtype="float16"
+    )
+
+
+def test_load_diffusers_pipeline_offload_falls_back_on_mps(monkeypatch):
+    """enable_offload=True on MPS must NOT call enable_model_cpu_offload() — it's CUDA-only."""
+    import importlib
+
+    fake_torch = MagicMock()
+    fake_torch.cuda.is_available.return_value = False
+    fake_torch.cuda.is_bf16_supported.return_value = False
+    fake_torch.backends.mps.is_available.return_value = True
+    fake_torch.float16 = "float16"
+    fake_torch.bfloat16 = "bfloat16"
+
+    fake_pipeline_instance = MagicMock()
+    fake_pipeline_class = MagicMock()
+    fake_pipeline_class.from_pretrained = MagicMock(return_value=fake_pipeline_instance)
+    fake_diffusers = MagicMock()
+    fake_diffusers.LTXPipeline = fake_pipeline_class
+
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+    monkeypatch.setitem(sys.modules, "diffusers", fake_diffusers)
+
+    from tools.video import _shared
+    importlib.reload(_shared)
+
+    _shared.load_diffusers_pipeline("LTXPipeline", "Lightricks/LTX-Video", enable_offload=True)
+
+    # Must NOT call enable_model_cpu_offload() on MPS
+    fake_pipeline_instance.enable_model_cpu_offload.assert_not_called()
+    # Must fall back to .to("mps")
+    fake_pipeline_instance.to.assert_called_once_with("mps")

@@ -231,7 +231,11 @@ def load_diffusers_pipeline(pipeline_class: str, model_id: str, enable_offload: 
     pipeline = pipeline_class_obj.from_pretrained(model_id, torch_dtype=dtype)
 
     if enable_offload:
-        pipeline.enable_model_cpu_offload()
+        if device == "cuda":
+            pipeline.enable_model_cpu_offload()
+        else:
+            # enable_model_cpu_offload() is CUDA-only; fall back to direct device placement
+            pipeline = pipeline.to(device)
     else:
         pipeline = pipeline.to(device)
 
