@@ -138,3 +138,83 @@ def test_upscale_install_instructions_mentions_apple_silicon():
     assert "MPS" in inst or "Apple" in inst or "macOS" in inst, (
         f"install_instructions is CUDA-only, misleads Apple Silicon users: {inst!r}"
     )
+
+
+def test_upscale_build_upsampler_resolves_device(monkeypatch):
+    """_build_upsampler must resolve correct device and half precision properties."""
+    import sys
+    from unittest.mock import MagicMock
+    import importlib
+
+    # Mock torch, basicsr, realesrgan
+    fake_torch = MagicMock()
+    fake_torch.device = lambda x: f"device({x})"
+    fake_rrdbnet = MagicMock()
+    fake_realesrganer = MagicMock()
+    
+    # We must patch sys.modules before importing/reloading upscale
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+    
+    # Mock basicsr and realesrgan
+    basicsr_mock = MagicMock()
+    basicsr_mock.archs = MagicMock()
+    basicsr_mock.archs.rrdbnet_arch = MagicMock()
+    basicsr_mock.archs.rrdbnet_arch.RRDBNet = fake_rrdbnet
+    monkeypatch.setitem(sys.modules, "basicsr", basicsr_mock)
+    monkeypatch.setitem(sys.modules, "basicsr.archs", basicsr_mock.archs)
+    monkeypatch.setitem(sys.modules, "basicsr.archs.rrdbnet_arch", basicsr_mock.archs.rrdbnet_arch)
+    
+    realesrgan_mock = MagicMock()
+    realesrgan_mock.RealESRGANer = fake_realesrganer
+    monkeypatch.setitem(sys.modules, "realesrgan", realesrgan_mock)
+
+    # We need to mock get_torch_device inside tools.video._shared
+    fake_shared = MagicMock()
+    monkeypatch.setitem(sys.modules, "tools.video._shared", fake_shared)
+
+    from tools.enhancement import upscale
+    importlib.reload(upscale)
+
+    # Case 1: Device is mps -> half should be False, device should be device(mps)
+    fake_shared.get_torch_device.return_value = "mps"
+    tool = upscale.Upscale()
+    tool._build_upsampler(scale=4, model_name="RealESRGAN_x4plus", denoise_strength=0.5, face_enhance=False)
+    fake_realesrganer.assert_called_with(
+        scale=4,
+        model_path="https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth",
+        model=fake_rrdbnet(),
+        dni_weight=0.5,
+        half=False,
+        device="device(mps)",
+    )
+
+    # Case 2: Device is cuda -> half should be True, device should be device(cuda)
+    fake_realesrganer.reset_mock()
+    fake_shared.get_torch_device.return_value = "cuda"
+    tool._build_upsampler(scale=4, model_name="RealESRGAN_x4plus", denoise_strength=0.5, face_enhance=False)
+    fake_realesrganer.assert_called_with(
+        scale=4,
+        model_path="https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth",
+        model=fake_rrdbnet(),
+        dni_weight=0.5,
+        half=True,
+        device="device(cuda)",
+    )
+
+    # Case 3: face_enhance is True -> GFPGANer must be instantiated with correct device
+    fake_realesrganer.reset_mock()
+    fake_gfpganer = MagicMock()
+    gfpgan_mock = MagicMock()
+    gfpgan_mock.GFPGANer = fake_gfpganer
+    monkeypatch.setitem(sys.modules, "gfpgan", gfpgan_mock)
+
+    fake_shared.get_torch_device.return_value = "mps"
+    tool._build_upsampler(scale=4, model_name="RealESRGAN_x4plus", denoise_strength=0.5, face_enhance=True)
+    fake_gfpganer.assert_called_with(
+        model_path="https://github.com/TencentARC/GFPGAN/releases/download/v1.3.0/GFPGANv1.3.pth",
+        upscale=4,
+        arch="clean",
+        channel_multiplier=2,
+        bg_upsampler=fake_realesrganer(),
+        device="device(mps)",
+    )

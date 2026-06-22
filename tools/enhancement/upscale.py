@@ -287,6 +287,7 @@ class Upscale(BaseTool):
 
         from tools.video._shared import get_torch_device as _get_device
         _device = _get_device()
+        device_obj = torch.device(_device)
         half = _device == "cuda"  # fp16 only safe on CUDA; MPS/CPU use fp32 for realesrgan
 
         upsampler = RealESRGANer(
@@ -295,6 +296,7 @@ class Upscale(BaseTool):
             model=model,
             dni_weight=denoise_strength,
             half=half,
+            device=device_obj,
         )
 
         if face_enhance:
@@ -305,6 +307,7 @@ class Upscale(BaseTool):
                 arch="clean",
                 channel_multiplier=2,
                 bg_upsampler=upsampler,
+                device=device_obj,
             )
             # Monkey-patch so the caller can use the same interface
             original_enhance = upsampler.enhance
