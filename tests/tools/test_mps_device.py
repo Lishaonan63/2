@@ -218,3 +218,131 @@ def test_upscale_build_upsampler_resolves_device(monkeypatch):
         bg_upsampler=fake_realesrganer(),
         device="device(mps)",
     )
+
+
+@pytest.mark.parametrize("module_path,class_name", [
+    ("tools.enhancement.face_restore", "FaceRestore"),
+    ("tools.video.ltx_video_local", "LTXVideoLocal"),
+])
+def test_local_gpu_tool_mentions_apple_silicon(module_path, class_name):
+    """Every LOCAL_GPU tool must tell users MPS/Apple Silicon works."""
+    import importlib
+    mod = importlib.import_module(module_path)
+    cls = getattr(mod, class_name)
+    tool = cls()
+    inst = tool.install_instructions
+    assert "MPS" in inst or "Apple" in inst or "macOS" in inst, (
+        f"{class_name}.install_instructions has no Apple Silicon guidance: {inst!r}"
+    )
+
+
+def test_face_restore_build_upsampler_resolves_device(monkeypatch):
+    """FaceRestore must resolve correct device and half precision properties in execute."""
+    import sys
+    from unittest.mock import MagicMock
+    import importlib
+
+    # Mock cv2, torch, basicsr, realesrgan, gfpgan
+    fake_cv2 = MagicMock()
+    fake_cv2.imread.return_value = "fake_image_data"
+    fake_cv2.imwrite.return_value = True
+
+    fake_torch = MagicMock()
+    fake_torch.device = lambda x: f"device({x})"
+
+    fake_rrdbnet = MagicMock()
+    fake_realesrganer = MagicMock()
+    fake_gfpganer = MagicMock()
+
+    # Mock restorer enhance method
+    fake_restorer_instance = MagicMock()
+    fake_restorer_instance.enhance.return_value = (None, [1], "fake_restored_image")
+    fake_gfpganer.return_value = fake_restorer_instance
+
+    monkeypatch.setitem(sys.modules, "cv2", fake_cv2)
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+
+    basicsr_mock = MagicMock()
+    basicsr_mock.archs = MagicMock()
+    basicsr_mock.archs.rrdbnet_arch = MagicMock()
+    basicsr_mock.archs.rrdbnet_arch.RRDBNet = fake_rrdbnet
+    monkeypatch.setitem(sys.modules, "basicsr", basicsr_mock)
+    monkeypatch.setitem(sys.modules, "basicsr.archs", basicsr_mock.archs)
+    monkeypatch.setitem(sys.modules, "basicsr.archs.rrdbnet_arch", basicsr_mock.archs.rrdbnet_arch)
+
+    realesrgan_mock = MagicMock()
+    realesrgan_mock.RealESRGANer = fake_realesrganer
+    monkeypatch.setitem(sys.modules, "realesrgan", realesrgan_mock)
+
+    gfpgan_mock = MagicMock()
+    gfpgan_mock.GFPGANer = fake_gfpganer
+    monkeypatch.setitem(sys.modules, "gfpgan", gfpgan_mock)
+
+    fake_shared = MagicMock()
+    monkeypatch.setitem(sys.modules, "tools.video._shared", fake_shared)
+
+    from tools.enhancement import face_restore
+    importlib.reload(face_restore)
+
+    # Mock Path.exists to return True
+    from pathlib import Path
+    monkeypatch.setattr(Path, "exists", lambda self: True)
+    monkeypatch.setattr(Path, "mkdir", lambda self, *args, **kwargs: None)
+
+    # Case 1: Device is mps -> half should be False, device should be device(mps)
+    fake_shared.get_torch_device.return_value = "mps"
+    tool = face_restore.FaceRestore()
+    
+    result = tool.execute({
+        "input_path": "dummy.png",
+        "bg_upsampler": True,
+    })
+    
+    assert result.success is True
+    fake_realesrganer.assert_called_with(
+        scale=2,
+        model_path="https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth",
+        model=fake_rrdbnet(),
+        tile=400,
+        tile_pad=10,
+        pre_pad=0,
+        half=False,
+        device="device(mps)",
+    )
+    fake_gfpganer.assert_called_with(
+        model_path="https://github.com/sczhou/CodeFormer/releases/download/v0.1.0/codeformer.pth",
+        upscale=2,
+        arch="CodeFormer",
+        bg_upsampler=fake_realesrganer(),
+        device="device(mps)",
+    )
+
+    # Case 2: Device is cuda -> half should be True, device should be device(cuda)
+    fake_realesrganer.reset_mock()
+    fake_gfpganer.reset_mock()
+    fake_shared.get_torch_device.return_value = "cuda"
+
+    result = tool.execute({
+        "input_path": "dummy.png",
+        "bg_upsampler": True,
+    })
+
+    assert result.success is True
+    fake_realesrganer.assert_called_with(
+        scale=2,
+        model_path="https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth",
+        model=fake_rrdbnet(),
+        tile=400,
+        tile_pad=10,
+        pre_pad=0,
+        half=True,
+        device="device(cuda)",
+    )
+    fake_gfpganer.assert_called_with(
+        model_path="https://github.com/sczhou/CodeFormer/releases/download/v0.1.0/codeformer.pth",
+        upscale=2,
+        arch="CodeFormer",
+        bg_upsampler=fake_realesrganer(),
+        device="device(cuda)",
+    )
+

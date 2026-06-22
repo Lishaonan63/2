@@ -184,9 +184,15 @@ def local_generation_status() -> ToolStatus:
 def local_install_instructions() -> str:
     return (
         "Enable local video generation and install the diffusers stack:\n"
-        "  set VIDEO_GEN_LOCAL_ENABLED=true\n"
+        "  export VIDEO_GEN_LOCAL_ENABLED=true\n"
         "  pip install diffusers transformers accelerate torch pillow requests\n"
-        "Use a GPU with the VRAM profile listed on the selected tool."
+        "\n"
+        "GPU support — pick what matches your hardware:\n"
+        "  NVIDIA CUDA    — works out of the box with the above\n"
+        "  Apple Silicon (MPS, macOS >= 12.3) — works out of the box; no extra build\n"
+        "  CPU fallback   — slow but functional on any machine\n"
+        "\n"
+        "VRAM profile: see the selected tool's resource_profile for minimum VRAM."
     )
 
 
