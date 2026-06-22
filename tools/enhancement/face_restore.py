@@ -37,9 +37,9 @@ class FaceRestore(BaseTool):
 
     dependencies = ["python:gfpgan", "python:torch"]
     install_instructions = (
-        "pip install gfpgan torch\n"
+        "uv pip install gfpgan torch\n"
         "Works on: CUDA (NVIDIA), MPS (Apple Silicon M-series, macOS >= 12.3), CPU fallback.\n"
-        "No CUDA build needed on macOS — pip install torch includes MPS support."
+        "No CUDA build needed on macOS — uv pip install torch includes MPS support."
     )
     agent_skills = ["ffmpeg"]
     fallback = None
@@ -129,7 +129,7 @@ class FaceRestore(BaseTool):
         except ImportError as e:
             return ToolResult(
                 success=False,
-                error=f"Missing dependency: {e}. Run: pip install gfpgan",
+                error=f"Missing dependency: {e}. Run: uv pip install gfpgan",
             )
 
         _device = _get_device()

@@ -57,9 +57,9 @@ class Upscale(BaseTool):
 
     dependencies = ["python:realesrgan", "python:torch", "cmd:ffmpeg"]
     install_instructions = (
-        "pip install realesrgan torch\n"
+        "uv pip install realesrgan torch\n"
         "Works on: CUDA (NVIDIA), MPS (Apple Silicon M-series, macOS >= 12.3), CPU fallback.\n"
-        "No separate CUDA build needed on macOS \u2014 pip install torch includes MPS support."
+        "No separate CUDA build needed on macOS — uv pip install torch includes MPS support."
     )
     agent_skills = ["ffmpeg"]
 

@@ -185,7 +185,7 @@ def local_install_instructions() -> str:
     return (
         "Enable local video generation and install the diffusers stack:\n"
         "  export VIDEO_GEN_LOCAL_ENABLED=true\n"
-        "  pip install diffusers transformers accelerate torch pillow requests\n"
+        "  uv pip install diffusers transformers accelerate torch pillow requests\n"
         "\n"
         "GPU support — pick what matches your hardware:\n"
         "  NVIDIA CUDA    — works out of the box with the above\n"
