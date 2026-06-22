@@ -220,13 +220,20 @@ def load_diffusers_pipeline(pipeline_class: str, model_id: str, enable_offload: 
     }
     pipeline_name = pipeline_map.get(pipeline_class, pipeline_class)
     pipeline_class_obj = getattr(diffusers, pipeline_name)
-    dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+
+    device = get_torch_device()
+    # bfloat16 is only reliable on CUDA; MPS and CPU must use float16
+    if device == "cuda" and torch.cuda.is_bf16_supported():
+        dtype = torch.bfloat16
+    else:
+        dtype = torch.float16
+
     pipeline = pipeline_class_obj.from_pretrained(model_id, torch_dtype=dtype)
 
     if enable_offload:
         pipeline.enable_model_cpu_offload()
     else:
-        pipeline = pipeline.to("cuda")
+        pipeline = pipeline.to(device)
 
     if hasattr(pipeline, "vae") and pipeline.vae is not None:
         if hasattr(pipeline.vae, "enable_tiling"):

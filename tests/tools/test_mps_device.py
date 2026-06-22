@@ -65,3 +65,31 @@ def test_get_torch_device_returns_cpu_when_torch_not_installed():
             sys.modules.pop("torch", None)
         else:
             sys.modules["torch"] = previous
+
+
+def test_load_diffusers_pipeline_routes_to_mps(monkeypatch):
+    """load_diffusers_pipeline must call .to('mps') on Apple Silicon when offload is off."""
+    import importlib
+
+    fake_torch = MagicMock()
+    fake_torch.cuda.is_available.return_value = False
+    fake_torch.cuda.is_bf16_supported.return_value = False
+    fake_torch.backends.mps.is_available.return_value = True
+    fake_torch.float16 = "float16"
+    fake_torch.bfloat16 = "bfloat16"
+
+    fake_pipeline_instance = MagicMock()
+    fake_pipeline_class = MagicMock()
+    fake_pipeline_class.from_pretrained = MagicMock(return_value=fake_pipeline_instance)
+    fake_diffusers = MagicMock()
+    fake_diffusers.LTXPipeline = fake_pipeline_class
+
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+    monkeypatch.setitem(sys.modules, "diffusers", fake_diffusers)
+
+    from tools.video import _shared
+    importlib.reload(_shared)
+
+    _shared.load_diffusers_pipeline("LTXPipeline", "Lightricks/LTX-Video", enable_offload=False)
+
+    fake_pipeline_instance.to.assert_called_once_with("mps")
