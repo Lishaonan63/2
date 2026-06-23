@@ -386,8 +386,8 @@ class ToolRegistry:
         for cap, bucket in menu.items():
             for entry in bucket.get("unavailable", []):
                 hint = entry.get("install_instructions") or ""
-                # Heuristic: 1-minute fixes mention an env var or API key.
-                if any(k in hint.lower() for k in ["api key", "env", "_key=", "_api"]):
+                # Heuristic: 1-minute fixes mention an env var or API key, or are local GPU tools.
+                if any(k in hint.lower() for k in ["api key", "env", "_key=", "_api", "export"]) or entry.get("runtime") == "local_gpu":
                     setup_offers.append(
                         {
                             "capability": cap,

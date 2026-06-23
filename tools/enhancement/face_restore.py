@@ -37,7 +37,9 @@ class FaceRestore(BaseTool):
 
     dependencies = ["python:gfpgan", "python:torch"]
     install_instructions = (
-        "pip install gfpgan  # Includes CodeFormer support. Requires PyTorch."
+        "uv pip install gfpgan torch\n"
+        "Works on: CUDA (NVIDIA), MPS (Apple Silicon M-series, macOS >= 12.3), CPU fallback.\n"
+        "No CUDA build needed on macOS — uv pip install torch includes MPS support."
     )
     agent_skills = ["ffmpeg"]
     fallback = None
@@ -122,11 +124,16 @@ class FaceRestore(BaseTool):
         try:
             import cv2
             from gfpgan import GFPGANer
+            import torch
+            from tools.video._shared import get_torch_device as _get_device
         except ImportError as e:
             return ToolResult(
                 success=False,
-                error=f"Missing dependency: {e}. Run: pip install gfpgan",
+                error=f"Missing dependency: {e}. Run: uv pip install gfpgan",
             )
+
+        _device = _get_device()
+        device_obj = torch.device(_device)
 
         start = time.time()
 
@@ -151,7 +158,8 @@ class FaceRestore(BaseTool):
                     tile=400,
                     tile_pad=10,
                     pre_pad=0,
-                    half=True,
+                    half=(_device == "cuda"),
+                    device=device_obj,
                 )
             except ImportError:
                 bg_upsampler = None
@@ -177,6 +185,7 @@ class FaceRestore(BaseTool):
                 upscale=upscale,
                 arch=arch,
                 bg_upsampler=bg_upsampler,
+                device=device_obj,
             )
         except Exception as e:
             return ToolResult(

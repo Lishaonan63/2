@@ -24,16 +24,17 @@ Each option must include:
 
 Read `skills/meta/animation-runtime-selector.md` before recommending a runtime.
 
+Mandatory workflow — present both runtimes, don't silently default:
 When both Remotion and HyperFrames are available:
 
 - Remotion: best when the final composition needs deterministic React-rendered
   video, captions, audio, scene JSON, and final MP4 governance.
-- HyperFrames: best when the character scene is HTML/SVG/GSAP-heavy and benefits
+- hyperframes (HyperFrames): best when the character scene is HTML/SVG/GSAP-heavy and benefits
   from web-native authoring, lint, validate, and registry blocks.
 - FFmpeg: post-processing only. Do not pick FFmpeg as the primary runtime for
   character acting.
 
-Wait for user approval before locking `render_runtime`.
+Wait for user approval before locking `render_runtime`. Record the choice in `decision_log` under category `render_runtime_selection`.
 
 ## Sample-First Rule
 

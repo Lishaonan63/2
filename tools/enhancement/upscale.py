@@ -56,7 +56,11 @@ class Upscale(BaseTool):
     runtime = ToolRuntime.LOCAL_GPU
 
     dependencies = ["python:realesrgan", "python:torch", "cmd:ffmpeg"]
-    install_instructions = "pip install realesrgan  # Requires PyTorch with CUDA"
+    install_instructions = (
+        "uv pip install realesrgan torch\n"
+        "Works on: CUDA (NVIDIA), MPS (Apple Silicon M-series, macOS >= 12.3), CPU fallback.\n"
+        "No separate CUDA build needed on macOS — uv pip install torch includes MPS support."
+    )
     agent_skills = ["ffmpeg"]
 
     capabilities = [
@@ -281,7 +285,10 @@ class Upscale(BaseTool):
         if model_name == "RealESRGAN_x4plus_anime_6B":
             model_url = f"https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.2.4/{model_name}.pth"
 
-        half = torch.cuda.is_available()
+        from tools.video._shared import get_torch_device as _get_device
+        _device = _get_device()
+        device_obj = torch.device(_device)
+        half = _device == "cuda"  # fp16 only safe on CUDA; MPS/CPU use fp32 for realesrgan
 
         upsampler = RealESRGANer(
             scale=4,
@@ -289,6 +296,7 @@ class Upscale(BaseTool):
             model=model,
             dni_weight=denoise_strength,
             half=half,
+            device=device_obj,
         )
 
         if face_enhance:
@@ -299,6 +307,7 @@ class Upscale(BaseTool):
                 arch="clean",
                 channel_multiplier=2,
                 bg_upsampler=upsampler,
+                device=device_obj,
             )
             # Monkey-patch so the caller can use the same interface
             original_enhance = upsampler.enhance
