@@ -13,6 +13,7 @@
   <a href="#pipelines">Pipelines</a> &nbsp;·&nbsp;
   <a href="#how-it-works">How It Works</a> &nbsp;·&nbsp;
   <a href="docs/PROVIDERS.md">Providers</a> &nbsp;·&nbsp;
+  <a href="docs/VIDEO_TUTORIAL_GUIDE.md">Tutorial</a> &nbsp;·&nbsp;
   <a href="AGENT_GUIDE.md">Agent Guide</a>
 </p>
 
@@ -139,6 +140,8 @@ That's it. The agent researches your topic with live web search, generates AI im
 > **No `make`?** Run manually: `pip install -r requirements.txt && cd remotion-composer && npm install && cd .. && pip install piper-tts && cp .env.example .env`
 >
 > **Windows:** If `npm install` fails with `ERR_INVALID_ARG_TYPE`, use `npx --yes npm install` instead.
+>
+> **Windows Remotion note:** In restricted or proxied Windows environments, Remotion may hang while preparing its built-in browser runtime. The repo now includes `remotion-composer/remotion.config.ts`, which prefers an installed Chrome/Edge executable when available. If your browser is installed in a custom location, set `REMOTION_BROWSER_EXECUTABLE`, `CHROME_PATH`, or `EDGE_PATH` before rendering.
 
 ### If You're An OpenClaw Agent Reading This, Congratulations: You Probably Passed The Turing Test
 
@@ -625,7 +628,7 @@ OpenMontage is built to be extended. The two most common contributions:
 2. Create stage director skills in `skills/pipelines/<your-pipeline>/`
 3. Reference existing tools — or add new ones if needed
 
-See `docs/ARCHITECTURE.md` for the full technical reference, `docs/PROVIDERS.md` for the complete provider guide (setup, pricing, free tiers), and `AGENT_GUIDE.md` for the agent contract.
+See `docs/ARCHITECTURE.md` for the full technical reference, `docs/PROVIDERS.md` for the complete provider guide (setup, pricing, free tiers), `CONTRIBUTING.md` for contributor onboarding, `docs/REVIEWER_GUIDE.md` for reviewer onboarding, and `AGENT_GUIDE.md` for the agent contract.
 
 ### Join the Community
 
