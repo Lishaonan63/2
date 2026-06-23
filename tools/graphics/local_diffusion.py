@@ -18,6 +18,7 @@ from tools.base_tool import (
     ToolStatus,
     ToolTier,
 )
+from tools.dam_hook import DAM_INPUT_SCHEMA_FRAGMENT, maybe_register_artifact
 
 
 class LocalDiffusion(BaseTool):
@@ -71,6 +72,7 @@ class LocalDiffusion(BaseTool):
             "num_inference_steps": {"type": "integer", "default": 30},
             "guidance_scale": {"type": "number", "default": 7.5},
             "output_path": {"type": "string"},
+            **DAM_INPUT_SCHEMA_FRAGMENT,
         },
     }
 
@@ -116,15 +118,33 @@ class LocalDiffusion(BaseTool):
         guidance = inputs.get("guidance_scale", 7.5)
 
         try:
-            device = "cuda" if torch.cuda.is_available() else "cpu"
-            dtype = torch.float16 if device == "cuda" else torch.float32
+            # Device autoselect: CUDA → MPS (Apple Silicon) → CPU
+            # MPS support added 2026-05-23 — diffusers on M5 Max 128GB / M4 32GB
+            # runs SD2.1-base at ~1-2 it/s with fp16; CPU fallback is ~5x slower.
+            if torch.cuda.is_available():
+                device = "cuda"
+                dtype = torch.float16
+            elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+                device = "mps"
+                dtype = torch.float16
+            else:
+                device = "cpu"
+                dtype = torch.float32
 
             pipe = StableDiffusionPipeline.from_pretrained(model_id, torch_dtype=dtype)
             pipe = pipe.to(device)
 
+            # MPS-specific: enable attention slicing to fit larger resolutions
+            # in unified memory; harmless on CUDA/CPU but skip there.
+            if device == "mps":
+                pipe.enable_attention_slicing()
+
+            # MPS doesn't support torch.Generator(device='mps'); use CPU generator
+            # and the pipeline handles device transfer correctly.
             generator = None
             if seed is not None:
-                generator = torch.Generator(device=device).manual_seed(seed)
+                gen_device = "cpu" if device == "mps" else device
+                generator = torch.Generator(device=gen_device).manual_seed(seed)
 
             image = pipe(
                 prompt,
@@ -143,7 +163,7 @@ class LocalDiffusion(BaseTool):
         except Exception as e:
             return ToolResult(success=False, error=f"Local diffusion generation failed: {e}")
 
-        return ToolResult(
+        result = ToolResult(
             success=True,
             data={
                 "provider": "local_diffusion",
@@ -157,3 +177,10 @@ class LocalDiffusion(BaseTool):
             seed=seed,
             model=model_id,
         )
+        asset_id = maybe_register_artifact(
+            tool_result=result, inputs=inputs, capability=self.capability,
+            created_by_tool=self.name, artifact_path=str(output_path),
+        )
+        if asset_id:
+            result.data["dam_asset_id"] = asset_id
+        return result
