@@ -245,6 +245,9 @@ def load_diffusers_pipeline(pipeline_class: str, model_id: str, enable_offload: 
     else:
         pipeline = pipeline.to(device)
 
+    if hasattr(pipeline, "enable_attention_slicing"):
+        pipeline.enable_attention_slicing()
+
     if hasattr(pipeline, "vae") and pipeline.vae is not None:
         if hasattr(pipeline.vae, "enable_tiling"):
             pipeline.vae.enable_tiling()
